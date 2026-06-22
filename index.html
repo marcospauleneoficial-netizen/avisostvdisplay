@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Avisos — Sala dos Professores</title>
+<style>
+  :root{
+    --quadro: #1f3d2e; --quadro-2: #274a37;
+    --giz: #f3efe0; --giz-dim: #cfd6c8;
+    --papel: #f6f1e3; --papel-2: #efe7d0; --linha: #d8cda8;
+    --amarelo: #e8b94d; --vermelho: #c0533e; --verde-ok: #4c7a52;
+    --tinta: #2a2620; --sombra: rgba(20,30,20,.25); --radius: 10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: var(--quadro);
+    font-family: 'Trebuchet MS','Segoe UI',Verdana,sans-serif;
+    color: var(--tinta); min-height:100vh; padding: 28px 16px 60px;
+  }
+  .wrap{max-width:880px;margin:0 auto;}
+  header.board{ text-align:center; padding: 18px 18px 22px; margin-bottom: 22px; }
+  .chalk-title{
+    font-family:'Brush Script MT',cursive; font-size: clamp(2rem,5vw,3rem);
+    color: var(--giz); margin:0; transform: rotate(-1deg);
+  }
+  .badge-area{
+    display:inline-block; margin-top:12px; background: rgba(232,185,77,.18); color: var(--amarelo);
+    font-size:.72rem; letter-spacing:1px; text-transform:uppercase; padding:5px 12px; border-radius:999px;
+    border:1px solid rgba(232,185,77,.4);
+  }
+  .card{
+    background: var(--papel); border-radius: var(--radius);
+    box-shadow: 0 10px 24px var(--sombra); padding:22px; margin-bottom:22px; border:1px solid var(--linha);
+  }
+  h2.section-title{ font-size:1.1rem; margin:0 0 14px; display:flex; align-items:center; gap:10px;}
+  .tag{ background: var(--quadro); color: var(--giz); font-size:.7rem; padding:3px 9px; border-radius:5px; text-transform:uppercase;}
+
+  .type-tabs{ display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;}
+  .type-tab{
+    flex:1; padding:10px 14px; border-radius:8px; border:1.5px solid var(--linha); background:#fffdf7;
+    cursor:pointer; font-weight:700; font-size:.85rem; text-align:center; min-width:140px;
+  }
+  .type-tab.active{ background: var(--quadro); color: var(--giz); border-color: var(--quadro);}
+
+  label{ font-weight:700; font-size:.8rem; text-transform:uppercase; letter-spacing:.4px; color:#5a5240; display:block; margin:12px 0 5px;}
+  input[type=text], textarea, input[type=file]{
+    width:100%; padding:10px 12px; border:1.5px solid var(--linha); border-radius:7px;
+    background:#fffdf7; font-size:1rem; font-family:inherit; color: var(--tinta);
+  }
+  textarea{ resize:vertical; min-height:80px; }
+  input:focus, textarea:focus{ outline:2px solid var(--amarelo); border-color: var(--amarelo); }
+
+  .form-row{ display:flex; gap:14px; flex-wrap:wrap; }
+  .form-row > div{ flex:1; min-width:180px; }
+
+  .img-preview{ margin-top:10px; max-width:100%; max-height:200px; border-radius:8px; display:none; border:1px solid var(--linha);}
+
+  .btn{ border:none; border-radius:8px; padding:12px 22px; font-weight:700; cursor:pointer; background: var(--quadro); color: var(--giz); font-size:.95rem; margin-top:16px;}
+  .btn:hover{ background: var(--quadro-2); }
+  .btn.full{ width:100%; }
+
+  .duration-row{ display:flex; gap:10px; align-items:center; margin-top:10px;}
+  select{ padding:9px 10px; border:1.5px solid var(--linha); border-radius:7px; background:#fffdf7; font-size:.9rem;}
+
+  .ativos-list{ display:flex; flex-direction:column; gap:10px; }
+  .aviso-item{
+    background:#fffdf7; border:1.5px solid var(--linha); border-radius:9px; padding:12px 14px;
+    display:flex; align-items:center; gap:12px;
+  }
+  .aviso-item img{ width:50px; height:50px; object-fit:cover; border-radius:6px; flex-shrink:0;}
+  .aviso-item .ico{ font-size:1.6rem; flex-shrink:0; }
+  .aviso-item .info{ flex:1; min-width:0; }
+  .aviso-item .info strong{ display:block; font-size:.92rem; }
+  .aviso-item .info span{ font-size:.78rem; color:#8a7e5e; }
+  .del-btn{ background: var(--vermelho); color:#fff; border:none; border-radius:6px; padding:7px 12px; font-size:.75rem; cursor:pointer; font-weight:700; flex-shrink:0;}
+  .empty-state{ text-align:center; padding:20px; color:#8a7e5e; font-style:italic; }
+
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform: translateX(-50%);
+    background: var(--quadro); color: var(--giz); padding:12px 22px; border-radius:8px;
+    box-shadow:0 6px 18px rgba(0,0,0,.3); font-size:.9rem; z-index:999; opacity:0;
+    transition: opacity .25s, transform .25s; pointer-events:none;
+  }
+  .toast.show{ opacity:1; transform: translateX(-50%) translateY(-6px); }
+  .toast.err{ background: var(--vermelho); }
+  .hint{ font-size:.78rem; color:#8a7e5e; margin-top:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="board">
+    <p class="chalk-title">Painel de Avisos</p>
+    <div class="badge-area">📣 Publicar instantaneamente no telão</div>
+  </header>
+
+  <div class="card">
+    <h2 class="section-title">O que você quer publicar? <span class="tag">passo 1</span></h2>
+    <div class="type-tabs">
+      <div class="type-tab active" data-type="mensagem">💬 Mensagem livre</div>
+      <div class="type-tab" data-type="convocacao">📢 Convocar professor</div>
+    </div>
+
+    <!-- FORM: MENSAGEM LIVRE -->
+    <div id="form-mensagem">
+      <label for="msg-texto">Mensagem para exibir no telão</label>
+      <textarea id="msg-texto" placeholder="Ex: Reunião pedagógica hoje às 16h na sala de vídeo."></textarea>
+
+      <label for="msg-imagem">Imagem (opcional)</label>
+      <input type="file" id="msg-imagem" accept="image/*">
+      <img id="msg-preview" class="img-preview">
+      <div class="hint">A imagem aparece junto com a mensagem no telão.</div>
+    </div>
+
+    <!-- FORM: CONVOCAÇÃO -->
+    <div id="form-convocacao" style="display:none;">
+      <div class="form-row">
+        <div>
+          <label for="conv-professor">Nome do professor(a)</label>
+          <input type="text" id="conv-professor" placeholder="Ex: João Pereira">
+        </div>
+        <div>
+          <label for="conv-turma">Turma</label>
+          <input type="text" id="conv-turma" placeholder="Ex: 7º Ano B">
+        </div>
+      </div>
+      <label for="conv-sala">Sala para onde deve se dirigir</label>
+      <input type="text" id="conv-sala" placeholder="Ex: Sala de Informática / Coordenação / Direção">
+      <label for="conv-obs">Observação (opcional)</label>
+      <textarea id="conv-obs" placeholder="Ex: Procurar a coordenadora Ana."></textarea>
+    </div>
+
+    <h2 class="section-title" style="margin-top:18px;">Por quanto tempo? <span class="tag">passo 2</span></h2>
+    <div class="duration-row">
+      <select id="duracao">
+        <option value="5">5 minutos</option>
+        <option value="10" selected>10 minutos</option>
+        <option value="20">20 minutos</option>
+        <option value="60">1 hora</option>
+        <option value="0">Até eu remover manualmente</option>
+      </select>
+    </div>
+
+    <button class="btn full" id="btn-publicar">Publicar no telão agora</button>
+  </div>
+
+  <div class="card">
+    <h2 class="section-title">Avisos ativos no telão</h2>
+    <div class="ativos-list" id="ativos-list"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCi62yDjL4ayE3JoCP-m8dDpyEb1jIiZis",
+  authDomain: "agendamento-escolar-86843.firebaseapp.com",
+  projectId: "agendamento-escolar-86843",
+  storageBucket: "agendamento-escolar-86843.firebasestorage.app",
+  messagingSenderId: "339474137748",
+  appId: "1:339474137748:web:94412cb05e597f7e9cea81"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const avisosCol = collection(db, "avisos");
+
+let currentType = 'mensagem';
+let imageDataUrl = null;
+let avisos = {};
+
+document.querySelectorAll('.type-tab').forEach(tab=>{
+  tab.onclick = ()=>{
+    document.querySelectorAll('.type-tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    currentType = tab.dataset.type;
+    document.getElementById('form-mensagem').style.display = currentType==='mensagem' ? '' : 'none';
+    document.getElementById('form-convocacao').style.display = currentType==='convocacao' ? '' : 'none';
+  };
+});
+
+document.getElementById('msg-imagem').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) { imageDataUrl = null; return; }
+  if(file.size > 900*1024){
+    showToast('Imagem muito grande (máx. ~900KB). Escolha uma menor.', true);
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    imageDataUrl = reader.result;
+    const preview = document.getElementById('msg-preview');
+    preview.src = imageDataUrl;
+    preview.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+});
+
+function showToast(msg, isErr){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' err' : '');
+  setTimeout(()=>{ t.className='toast'; }, 2800);
+}
+
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+document.getElementById('btn-publicar').onclick = async ()=>{
+  const duracaoMin = parseInt(document.getElementById('duracao').value, 10);
+  const now = Date.now();
+  const expiresAt = duracaoMin > 0 ? now + duracaoMin*60*1000 : null;
+
+  let payload = { type: currentType, ts: now, expiresAt };
+
+  if(currentType === 'mensagem'){
+    const texto = document.getElementById('msg-texto').value.trim();
+    if(!texto && !imageDataUrl){
+      showToast('Escreva uma mensagem ou adicione uma imagem.', true);
+      return;
+    }
+    payload.text = texto;
+    payload.imageUrl = imageDataUrl || null;
+  } else {
+    const professor = document.getElementById('conv-professor').value.trim();
+    const turma = document.getElementById('conv-turma').value.trim();
+    const sala = document.getElementById('conv-sala').value.trim();
+    const obs = document.getElementById('conv-obs').value.trim();
+    if(!professor || !sala){
+      showToast('Informe ao menos o nome do professor e a sala.', true);
+      return;
+    }
+    payload.professor = professor;
+    payload.turma = turma;
+    payload.sala = sala;
+    payload.obs = obs;
+  }
+
+  const id = 'aviso_' + now;
+  try{
+    await setDoc(doc(avisosCol, id), payload);
+    showToast('Publicado no telão!');
+    document.getElementById('msg-texto').value = '';
+    document.getElementById('msg-imagem').value = '';
+    document.getElementById('msg-preview').style.display = 'none';
+    imageDataUrl = null;
+    document.getElementById('conv-professor').value = '';
+    document.getElementById('conv-turma').value = '';
+    document.getElementById('conv-sala').value = '';
+    document.getElementById('conv-obs').value = '';
+  }catch(e){
+    console.error(e);
+    showToast('Erro ao publicar. Tente novamente.', true);
+  }
+};
+
+function renderAtivos(){
+  const list = document.getElementById('ativos-list');
+  const now = Date.now();
+  const entries = Object.entries(avisos)
+    .filter(([id,a]) => !a.expiresAt || a.expiresAt > now)
+    .sort((a,b)=> b[1].ts - a[1].ts);
+
+  if(entries.length === 0){
+    list.innerHTML = '<div class="empty-state">Nenhum aviso ativo no momento.</div>';
+    return;
+  }
+
+  list.innerHTML = entries.map(([id, a])=>{
+    let icoOrImg = a.imageUrl ? `<img src="${a.imageUrl}">` : `<span class="ico">${a.type==='convocacao' ? '📢' : '💬'}</span>`;
+    let infoHtml;
+    if(a.type === 'convocacao'){
+      infoHtml = `<strong>Convocação: ${escapeHtml(a.professor)}</strong>
+        <span>Turma ${escapeHtml(a.turma||'-')} → dirigir-se a ${escapeHtml(a.sala)}</span>`;
+    } else {
+      infoHtml = `<strong>${escapeHtml((a.text||'').slice(0,60)) || 'Mensagem com imagem'}</strong>
+        <span>${a.expiresAt ? 'expira ' + new Date(a.expiresAt).toLocaleTimeString('pt-BR') : 'sem expiração automática'}</span>`;
+    }
+    return `<div class="aviso-item">
+      ${icoOrImg}
+      <div class="info">${infoHtml}</div>
+      <button class="del-btn" data-id="${id}">Remover</button>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('.del-btn').forEach(btn=>{
+    btn.onclick = async ()=>{
+      try{
+        await deleteDoc(doc(avisosCol, btn.dataset.id));
+        showToast('Aviso removido do telão.');
+      }catch(e){ showToast('Erro ao remover.', true); }
+    };
+  });
+}
+
+onSnapshot(avisosCol, (snap)=>{
+  avisos = {};
+  snap.forEach(d=>{ avisos[d.id] = d.data(); });
+  renderAtivos();
+});
+
+setInterval(renderAtivos, 30000); // limpa avisos expirados da lista visualmente
+</script>
+</body>
+</html>
